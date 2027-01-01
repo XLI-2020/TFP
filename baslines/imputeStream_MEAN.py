@@ -25,6 +25,7 @@ import tracemalloc
 import os
 from codecarbon import EmissionsTracker
 
+
 def read_config():
   # reads the client configuration from client.properties
   # and returns it as a key-value map

@@ -20,6 +20,7 @@ from codecarbon import EmissionsTracker
 from fancyimpute import MatrixFactorization, SoftImpute, BiScaler, IterativeSVD
 from sklearn.impute import SimpleImputer, KNNImputer, IterativeImputer
 
+
 def read_config():
   # reads the client configuration from client.properties
   # and returns it as a key-value map
