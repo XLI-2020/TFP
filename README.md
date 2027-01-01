@@ -1,99 +1,157 @@
-# Lightweight Online Imputation of Sensor Data Streams via Temporal Feature Propagation
+# Missing Value Imputation for Sensor Data Streams on Resource-constrained Devices
 
+Code and datasets for the paper. It contains the two proposed imputers, **wTFP** and **wTFPd**, the
+baselines, and everything needed to stream the datasets through Kafka and impute them on a Raspberry Pi 5.
 
+## Repository structure
 
-This is the repository of TFP project which consists of harware configuration, code, datasets and instructions for reproducibility.
+| Path | Content |
+|---|---|
+| `imputeStream_wTFP.py` | wTFP (Algorithm 2), and the KNN and radius graph variants of Section 5.3.1 |
+| `imputeStream_wTFPd.py` | wTFPd, with dynamic retrospect length (Algorithm 3) |
+| `baselines/` | MEAN, KNN, MICE, MF, BRITS, SAITS, CD, MPIN |
+| `kafka/generate_stream.py` | Kafka producer that removes values from a dataset and streams it |
+| `case_study/evaluate_localization.py` | Indoor localization on imputed Wi-Fi fingerprints (Section 5.4) |
+| `utils/tfp.py` | Temporal neighbor graph, dynamic tau, and feature propagation |
+| `utils/stream.py`, `utils/data.py` | Shared imputation loop and metrics; datasets and value removal |
+| `Datasets/` | Motion, Water (`bafu_normal.txt`), and Gas (`drift6_normal.txt`) |
 
+## Setup
 
-# Implementation Details 
+The efficiency results in the paper were measured on a
+[Raspberry Pi 5](https://www.raspberrypi.com/documentation/computers/getting-started.html) (8 GB).
+Accuracy can be reproduced on any machine.
 
-### Hardware Setup
-To reproduce the experimental results, the programs are expected to run in a Raspberry Pi 5 device [intro](https://raspberrypi.dk/produkt/raspberry-pi-5-8-gb/?gad_source=1&gclid=Cj0KCQiA4rK8BhD7ARIsAFe5LXJdB70zu1eyl5-ELIoaENuvOB_VjjpfsETx1gnH2uW6pQwv8PD3wygaAsuhEALw_wcB). Regarding how to set up the device, please see [here](https://www.raspberrypi.com/documentation/computers/getting-started.html).
-
-![img.png](img.png)
-
-### Python Libraries Setup
-- Pytorch 1.8.1
-- Numpy 1.19.2
-- Pandas 1.1.3
-- Sklearn 0.24.1
-- pypots
-- torch_geometric
-- confluent-kafka 2.2.0
-- codecarbon 2.3.4
-
-To install the above libraries in the Raspberry Pi 5, it is suggested to use a python virtual environment because otherwise one may encounter incompatibility issues due to different hardware environment than windows-based or linux-based systems.  Afterwards, you may use " pip install xxx " to install each of the above python libraries.
-
-### Usage
-
-***Create a sensor data stream***
-
-*Create a Confluent Kafka cluster*
-
-login in Confluent cloud to create a Kafka cluster [there](https://confluent.cloud/environments/env-z6v8vy/clusters). This will generate a "client.properties" file that will be used by both producer and consumer.
-
-``` 
-# Required connection configs for Kafka producer, consumer, and admin
-bootstrap.servers=pkc-921jm.us-east-2.aws.confluent.cloud:9092
-security.protocol=SASL_SSL
-sasl.mechanisms=PLAIN
-sasl.username=4HKWXN3Y6XHBN6KO
-sasl.password=hnxsekt4T0hSyjY0TL3xo7HuLNUtsvxsyH9BGVS+dzZWR3tEX9dMwQEt56ZpVXIF
-
-# Best practice for higher availability in librdkafka clients prior to 1.7
-session.timeout.ms=45000
-client.id=ccloud-python-client-7d85d1d4-cd41-4541-a69b-0e9ad6b71945
-```
-
-*Start a Kafka producer to produce a Kafka stream*
-
-find a PC and run the following command.
-``` 
-cd kafka; 
-python3 generate_stream.py --dataset Motion --miss_ratio 0.5 # produce a sensor data stream with specified sparsity levels 
+![Raspberry Pi 5](img.png)
 
 ```
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
 
-***Impute a sensor data stream***: 
+`requirements.txt` lists the versions this code was last tested with (Python 3.12). The paper used
+Python 3.8 and PyTorch 1.8. `fancyimpute` is only needed for MF, and `pypots` only for BRITS and SAITS.
 
-*wTFP/wTFPd*
+## Quick start without Kafka
 
-``` 
-python3 imputeStream_wTFP.py --p 10 --tau 5; 
-``` 
+With `--local`, an imputer builds the stream itself instead of reading it from Kafka. The values are
+the same, so the accuracy is too. Run all commands from the repository root.
 
-*baselines*
+```
+python3 imputeStream_wTFP.py  --local --dataset motion --miss_ratio 0.5
+python3 imputeStream_wTFPd.py --local --dataset motion --miss_ratio 0.5
+```
 
-``` 
-cd baseline;
-python3 imputeStream_CD.py --p 10; #CD
-python3 imputeStream_mpin.py --p 10; #mpin
-python3 imputeStream_MICE.py --p 10; #MICE
-python3 imputeStream_MF.py --p 10; #MF
-....
+## Running with Kafka
 
-``` 
-The performance results are stored in the default folder: ./exp_results/. For method-specific parameters (e.g., K value for KNN), they are already tuned properly. 
-However, they can be changed as well from the script entrance if needs arise.
+1. Start a broker, either on [Confluent Cloud](https://confluent.cloud) or locally with
+   `docker compose -f kafka/docker-compose.yml up -d`. The local broker only accepts clients on the
+   same machine, unless you change `KAFKA_ADVERTISED_LISTENERS` to an address the Pi can reach.
+2. On both the producer and the consumer machine, run `cp client.properties.example client.properties`
+   and fill in the connection details. Git ignores this file; never commit it.
+3. Create a topic with **one partition** for each stream. A topic must hold exactly one stream.
+4. On a PC, produce the stream:
+   ```
+   python3 kafka/generate_stream.py --topic motion-50 --dataset motion --miss_ratio 0.5
+   ```
+5. On the Raspberry Pi, impute it. Several imputers can read the same topic, one after the other:
+   ```
+   python3 imputeStream_wTFPd.py --topic motion-50
+   python3 baselines/imputeStream_MPIN.py --topic motion-50
+   ```
 
+An imputer stops once the topic has been silent for 3 seconds, so keep the producer's `--interval`
+(default 0.5 seconds) below that.
 
+## Parameters
 
-### Explaination of Parameters
+| Argument | Paper | Default | Meaning |
+|---|---|---|---|
+| `--dataset` | | `motion` | `motion`, `water`, `gas`, or `wifi` |
+| `--miss_ratio` | missing ratio | 0.5 | fraction of observed values to remove |
+| `--block_len` | missing block length | 0 | length of the missing block in each dimension; 0 for none |
+| `--sequence_len` | | 600 | number of instances to stream |
+| `--p` | *p* | 10 | new instances per window |
+| `--T` | T | 40, or 150 for MICE, MF, BRITS, SAITS, and CD | history window length; a window holds T + *p* instances |
+| `--tau` (wTFP) | τ | 5 | retrospect length |
+| `--k` (wTFPd) | *k* | 5 | τ at window sparsity 1 |
+| `--epochs` (wTFP, wTFPd) | L | 100 | number of propagation iterations |
 
-- dataset: sensor data stream dataset, e.g., Motion, Water, and Gas
-- miss_ratio: the sparsity level of sensor data stream, e.g., 0.9
-- tau: retrospect length
-- p: the number of incremental/new instances
+The first four describe the stream: give them to the producer, or to the imputer together with
+`--local`. `--help` lists the remaining method-specific arguments.
 
+## Reproducing the experiments
 
+The commands use `--local`. To run them through Kafka, move the stream arguments to the producer.
 
+**Table 4 (overall comparison)**
 
+```
+for d in motion water gas; do
+  for f in imputeStream_*.py baselines/imputeStream_*.py; do
+    python3 $f --local --dataset $d
+  done
+done
+```
 
-[//]: # (### Acknowledgements)
+Add `--memory` to measure memory. This is a separate run because tracing allocations slows down the
+imputation, by up to 10 times for CD.
 
-[//]: # ()
-[//]: # (We appreciate the work of SAITS, and their contributed codes available in [here]&#40;https://github.com/WenjieDu/SAITS&#41;. We are also grateful for the repository )
+Expected MAE / RMSE / MRE:
 
-[//]: # ([here]&#40;https://github.com/XLI-2020/time-series-kafka-demo&#41; to facilitate the creation of sensor data streams using Kafka.)
+| Method | Motion | Water | Gas |
+|---|---|---|---|
+| MEAN | 0.60 / 0.67 / 0.57 | 0.30 / 0.36 / 0.53 | 0.49 / 0.58 / 0.60 |
+| KNN | 0.74 / 0.82 / 0.70 | 0.42 / 0.54 / 0.76 | 0.58 / 0.72 / 0.74 |
+| MF | 0.28 / 0.41 / 0.26 | 0.22 / 0.29 / 0.40 | 0.28 / 0.38 / 0.33 |
+| MICE | 0.21 / 0.35 / 0.20 | 0.09 / 0.15 / 0.16 | 0.21 / 0.32 / 0.25 |
+| BRITS | 0.37 / 0.52 / 0.33 | 0.28 / 0.38 / 0.52 | 0.40 / 0.53 / 0.48 |
+| SAITS | 0.20 / 0.31 / 0.19 | 0.10 / 0.14 / 0.19 | 0.17 / 0.24 / 0.21 |
+| CD | 0.33 / 0.49 / 0.30 | 0.23 / 0.34 / 0.42 | 0.29 / 0.43 / 0.34 |
+| MPIN | 0.21 / 0.33 / 0.21 | 0.08 / 0.13 / 0.15 | 0.12 / 0.18 / 0.15 |
+| wTFP | 0.17 / 0.25 / 0.16 | 0.05 / 0.07 / 0.09 | 0.14 / 0.21 / 0.17 |
+| wTFPd | 0.14 / 0.21 / 0.13 | 0.04 / 0.07 / 0.06 | 0.11 / 0.19 / 0.14 |
 
+Small differences from Table 4 are expected.
 
+**Other experiments**, shown for wTFP or wTFPd; the other imputers take the same stream arguments.
+
+| Experiment | Command | Values |
+|---|---|---|
+| Fig. 5, missing ratio | `python3 imputeStream_wTFPd.py --local --miss_ratio 0.9` | 0.1, 0.3, 0.5, 0.7, 0.9; for CD at 0.9, add `--truncation 1` |
+| Fig. 6, missing blocks | `python3 imputeStream_wTFPd.py --local --sequence_len 10000 --block_len 100` | 100, 200, 300, 400, 500 |
+| Fig. 7, new instances | `python3 imputeStream_wTFPd.py --local --p 20` | 5, 10, 15, 20, 25 |
+| Fig. 8, graph types | `python3 imputeStream_wTFP.py --local --graph knn --k 10`<br>`python3 imputeStream_wTFP.py --local --graph radius --r 3` | tune `--k` and `--r` per dataset |
+| Fig. 9, window length | `python3 imputeStream_wTFP.py --local --miss_ratio 0.95 --T 40` | 0 to 300 |
+| Fig. 10a, effect of τ | `python3 imputeStream_wTFP.py --local --miss_ratio 0.95 --tau 5` | 1 to 10 |
+| Fig. 10b, dynamic τ | `python3 imputeStream_wTFPd.py --local --dataset gas --miss_ratio 0.5` | 0.1 to 0.9; compare with wTFP and `--tau` 1, 5, 10 |
+
+**Case study (Section 5.4)**
+
+The Wi-Fi dataset is not part of this repository. Place it at `Datasets/fp_sample_KDM.csv`: an index
+column, one column per access point, then `floor`, `x`, `y`, and `ts`. Its values are missing
+naturally, so none are removed and the reported errors are 0.
+
+```
+W="--local --dataset wifi --miss_ratio 0 --sequence_len 1000"
+python3 imputeStream_wTFP.py $W
+python3 imputeStream_wTFPd.py $W
+python3 baselines/imputeStream_MPIN.py $W
+python3 baselines/imputeStream_SAITS.py $W
+python3 baselines/imputeStream_MICE.py $W --col_batch 40
+python3 case_study/evaluate_localization.py impute_detail/impu_wifi_*.csv
+```
+
+(In zsh, write `${=W}` instead of `$W`.)
+
+## Output
+
+| Folder | Content |
+|---|---|
+| `exp_results/` | averages over all windows: `mae`, `rmse`, `mre`, `time` (ms per window), `total_energy` (kWh over the stream; the paper reports Wh), and with `--memory` instead `memo` (MB) |
+| `exp_results_detail/` | errors and time of every window |
+| `impute_detail/` | the imputed instances |
+
+`memo` is the peak of Python and NumPy allocations plus the size of the neural network, if any.
+It does not include the memory of PyTorch tensors.

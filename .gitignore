@@ -1,0 +1,13 @@
+# credentials: never commit the real file, only client.properties.example
+client.properties
+
+# experiment outputs
+exp_results/
+exp_results_detail/
+impute_detail/
+
+.DS_Store
+.idea/
+__pycache__/
+*.pyc
+.venv/

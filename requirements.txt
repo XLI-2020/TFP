@@ -1,0 +1,12 @@
+# core (wTFP, wTFPd, MEAN, KNN, MICE, MPIN, CD)
+numpy==1.26.4
+pandas==2.2.2
+scikit-learn==1.4.2
+torch==2.7.1
+torch-geometric==2.6.1
+confluent-kafka==2.6.2
+codecarbon==2.3.4
+# MF only
+fancyimpute==0.7.0
+# BRITS and SAITS only
+pypots==0.0.9

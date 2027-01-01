@@ -1,6 +1,3 @@
-#!/usr/bin/python3
-
-
 import numpy as np
 
 # Centroid Recovery - uses truncated CD to impute all missing values in the matrix (designated with NaN)
@@ -257,16 +254,3 @@ def default_SV(n, k):
     
     return SV
 #end function
-
-
-def main():
-    matrix = np.loadtxt("data_miss.txt")
-    recovered = centroid_recovery(matrix, 1)
-    reference = np.loadtxt("data_full.txt");
-    
-    print("Recovery error:")
-    print(np.linalg.norm(recovered - reference))
-    np.savetxt("data_recov.txt", recovered, fmt="%10.5f")
-
-
-
