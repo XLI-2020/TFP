@@ -268,6 +268,5 @@ def main():
     print(np.linalg.norm(recovered - reference))
     np.savetxt("data_recov.txt", recovered, fmt="%10.5f")
 
-# if __name__ == "__main__":
-#      main()
+
 
