@@ -117,14 +117,14 @@ if __name__ == "__main__":
     parser.add_argument('--filename', type=str, help='Time series csv file.', default='./data.csv')
     parser.add_argument('--topic', type=str, help='Name of the Kafka topic to stream.', default='my-stream')
     parser.add_argument('--speed', type=float, default=1, required=False, help='Speed up time series by a given multiplicative factor.')
-    parser.add_argument('--dataset', type=str, default='KDM', required=False, help='Speed up time series by a given multiplicative factor.')
-    parser.add_argument('--ratio', type=float, default=0.0, required=False, help='missing ratio')
+    parser.add_argument('--dataset', type=str, default='motion', required=False, help='Speed up time series by a given multiplicative factor.')
+    parser.add_argument('--ratio', type=float, default=0.5, required=False, help='missing ratio')
 
     parser.add_argument('--window_len', type=int, default=50, required=False, help='the length of a missing block')
 
     parser.add_argument('--mb_length', type=int, default=100, required=False, help='the length of a missing block')
 
-    parser.add_argument('--sequence_len', type=int, default=600, required=False, help='the length of the stream')
+    parser.add_argument('--sequence_len', type=int, default=10000, required=False, help='the length of the stream')
 
     args = parser.parse_args()
     topic = args.topic
