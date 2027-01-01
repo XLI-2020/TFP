@@ -40,7 +40,7 @@ def remove_values(X, ratio, block_len=0):
     With block_len > 0, additionally remove one block of that many consecutive
     instances at a random position in every dimension.
     """
-    rng = np.random.RandomState(2025)
+    rng = np.random.RandomState(2026)
     flat = X.flatten()
     observed = np.where(~np.isnan(flat))[0]
     flat[rng.choice(observed, int(len(observed) * ratio), replace=False)] = np.nan
