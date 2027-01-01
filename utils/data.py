@@ -53,12 +53,12 @@ def remove_values(X, ratio, block_len=0):
 
 
 def add_stream_args(parser):
-    parser.add_argument('--dataset', type=str.lower, default='motion', choices=[*FILES, 'wifi'])
+    parser.add_argument('--dataset', type=str.lower, default='KDM', choices=[*FILES, 'wifi'])
     parser.add_argument('--miss_ratio', type=float, default=0.5,
                         help='fraction of observed values to remove')
     parser.add_argument('--block_len', type=int, default=0,
                         help='length of the missing block per dimension; 0 for none')
-    parser.add_argument('--sequence_len', type=int, default=600,
+    parser.add_argument('--sequence_len', type=int, default=1000,
                         help='number of instances to stream')
 
 
